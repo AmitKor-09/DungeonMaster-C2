@@ -1,14 +1,14 @@
 # DungeonMaster C2 — Progress Tracker
 
-Last updated: 2026-10-25 (session 20 — B1 full-feature build verified CLEAN)
+Last updated: 2026-10-25 (session 20 — B1 full-feature + B2 ETW/AMSI patch verified CLEAN)
 
 ---
 
 ## Current Status
 
-**Active phase:** Phase B — Zero-Detection Testing (B1 static done; B1 full-feature build CLEAN + stable)
+**Active phase:** Phase B — Zero-Detection Testing (B1 + B2 done; next: B3 per-feature behavioral sweep)
 
-**Session 20 complete (2026-10-25) — B1 full-feature verification:**
+**Session 20 complete (2026-10-25) — B1 full-feature + B2 ETW/AMSI patches:**
 
 ### What was done
 
@@ -17,21 +17,30 @@ Last updated: 2026-10-25 (session 20 — B1 full-feature build verified CLEAN)
 - `sleep_encrypt=true`, `tls_skip_verify=true`, `sleep_seconds=15`
 - Binary: `C:\dev\DM-clean\Testing-builds\dm-b1-full.exe` (1,320,472 bytes)
 - ASCII + UTF-16 byte scan: **CLEAN** — no IOC strings found
-- WD static scan on TARGET01 (`C:\Users\Public\dm-b1-full.exe`): **CLEAN**
-- WD behavioral event log: **no detections** (event IDs 1116/1117/1119 absent)
-- Session `9559a969` registered as `TARGET01$` (SYSTEM)
-- 3 consecutive poll cycles confirmed, VM stable (uptime 29 min, no crash)
+- WD static scan on TARGET01: **CLEAN**
+- WD behavioral event log: **no detections**
+- Session `9559a969` registered as `TARGET01$` (SYSTEM), 3+ polls confirmed, VM stable
 
-**Infrastructure note:** WinRM / SMB port 5985/445 unreachable from host to TARGET01 during this session — used Hyper-V VMBus PSSession (`New-PSSession -VMName`) for all VM interaction. Guest Service Interface was disabled; enabled it to allow `Copy-VMFile`.
+**B2 — ETW/AMSI patches implemented and verified:**
+- Added `etw-patch` feature: patches `EtwEventWrite` in loaded ntdll with `xor eax,eax; ret` (3 bytes) via `nt_protect` direct syscall; function name obfuscated via `obfs::dec()`
+- Added `amsi-patch` feature: patches `AmsiScanBuffer` in `amsi.dll` with same stub; loads amsi.dll via `LoadLibraryA` if not already present
+- Both wired into `startup_patches()` in `evasion.rs`
+- Added `etw-patch` and `amsi-patch` to feature allowlist in `server/internal/api/build.go`
+- Build `98dcd609` — all 15 features (B1 + etw-patch + amsi-patch), 1,321,496 bytes
+- Plaintext `EtwEventWrite`, `AmsiScanBuffer`, `amsi.dll` absent from binary
+- WD static scan: **CLEAN**
+- WD **real-time ON** during live test — no detections
+- Session `9c9d2b57` registered as TARGET01$/SYSTEM, 3 consecutive polls confirmed
+
+**Infrastructure note:** WinRM/SMB unreachable from host — used Hyper-V VMBus PSSession (`New-PSSession -VMName`) for all VM interaction throughout. Guest Service Interface enabled for `Copy-VMFile`.
 
 **Active session (end of session 20):**
-- `9559a969` — TARGET01$/SYSTEM, dm-b1-full.exe (build `bbc4be40`)
+- `9c9d2b57` — TARGET01$/SYSTEM, dm-b2-etw-amsi.exe (build `98dcd609`)
 
 ### Next actions
-1. **B2 — ETW/AMSI patching**: test `sleep_encrypt` + `udrl` `.text` XOR sleep; verify ETW patch and AMSI bypass survive WD real-time
-2. **B3 — Per-feature WD behavioral sweep**: with WD real-time active, test each feature in the evasion build; known behavioral blockers: `inject/apc`, `inject/hollow`, `inject/classic-spawn` (CREATE_SUSPENDED intercepted at API level → needs direct syscall fix)
-3. **B4 — Fix loop** for B3 failures
-4. **Phase C** — Module panel sidebar (`ModulePanel.tsx`, `SessionPage.tsx`)
+1. **B3 — Per-feature WD behavioral sweep**: with WD real-time active, test each of the 15 features in the evasion build one at a time; known likely behavioral blockers: `inject/apc`, `inject/hollow`, `inject/classic-spawn` (CREATE_SUSPENDED intercepted at API level → needs direct syscall fix)
+2. **B4 — Fix loop** for B3 failures
+3. **Phase C** — Module panel sidebar (`ModulePanel.tsx`, `SessionPage.tsx`)
 
 ---
 

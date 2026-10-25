@@ -49,6 +49,8 @@ stack-spoof    = []
 udrl           = []
 self-delete    = []
 dll-sideload   = []
+etw-patch      = []
+amsi-patch     = []
 packer-stub    = []
 
 [dependencies]

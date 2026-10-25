@@ -1,4 +1,4 @@
-﻿package api
+package api
 
 import (
 	"context"
@@ -236,6 +236,7 @@ func (g *gateway) runBuild(buildID, campaignID, c2Host, c2Port,
 			"udrl": true, "self-delete": true,
 			"channel-tcp": true, "channel-smb": true, "sleep-encrypt": true,
 			"process-hollow": true, "dll-sideload": true,
+				"etw-patch": true, "amsi-patch": true,
 		}
 		var validated []string
 		for _, f := range features {
