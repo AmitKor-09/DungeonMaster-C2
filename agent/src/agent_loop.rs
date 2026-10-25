@@ -37,6 +37,9 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     let _ = crate::syscall::init();
 
+    #[cfg(all(target_os = "windows", target_arch = "x86_64", feature = "udrl"))]
+    crate::loader::init_text_bounds();
+
     if crate::evasion::abort_if_sandboxed() {
         return;
     }
