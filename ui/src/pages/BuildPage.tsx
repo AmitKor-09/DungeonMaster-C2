@@ -74,7 +74,7 @@ const DELIVER_FORMATS: Record<string, string[]> = {
 }
 
 function statusColor(s: string) {
-  if (s === 'complete')  return 'var(--dm-accent)'
+  if (s === 'complete')  return 'var(--dm-green)'
   if (s === 'failed')    return 'var(--dm-red)'
   if (s === 'building')  return 'var(--dm-amber)'
   return 'var(--dm-text-lo)'
@@ -89,10 +89,11 @@ function statusLabel(s: string) {
 
 export function BuildPage() {
   const qc = useQueryClient()
-  const [showForm, setShowForm]     = useState(false)
-  const [form, setForm]             = useState(FORM_INIT)
+  const [showForm, setShowForm]       = useState(false)
+  const [form, setForm]               = useState(FORM_INIT)
   const [createError, setCreateError] = useState('')
   const [deliverOpen, setDeliverOpen] = useState<string | null>(null)
+  const [showAdvanced, setShowAdvanced] = useState(false)
 
   const { data: builds = [] } = useQuery<Build[]>({
     queryKey: ['builds'],
@@ -126,6 +127,7 @@ export function BuildPage() {
       setShowForm(false)
       setForm(FORM_INIT)
       setCreateError('')
+      setShowAdvanced(false)
     },
     onError: (err: unknown) => {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
@@ -159,6 +161,22 @@ export function BuildPage() {
     return acc
   }, {})
 
+  function advSummary() {
+    const parts: string[] = []
+    if (form.sleep_seconds !== 30) parts.push(`sleep: ${form.sleep_seconds}s`)
+    if (form.jitter_pct !== 20) parts.push(`jitter: ${form.jitter_pct}%`)
+    if (form.profile_name) parts.push(`profile: ${form.profile_name}`)
+    if (form.tls_skip_verify) parts.push('tls-skip')
+    if (form.sleep_encrypt) parts.push('sleep-enc')
+    if (form.ephemeral) parts.push('ephemeral')
+    if (form.sign_subject) parts.push('signed')
+    if (form.campaign_id) {
+      const c = campaigns.find(c => c.id === form.campaign_id)
+      if (c) parts.push(`campaign: ${c.name}`)
+    }
+    return parts.length ? parts.join('  ') : 'all defaults'
+  }
+
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--dm-bg)' }}>
 
@@ -167,19 +185,19 @@ export function BuildPage() {
           <div className="flex items-center gap-4">
             <Link
               to="/"
-              style={{ color: 'var(--dm-text-lo)', fontSize: '0.7rem', textDecoration: 'none', transition: 'color 0.1s' }}
-              onMouseEnter={e => (e.currentTarget.style.color = 'var(--dm-text-mid)')}
+              style={{ fontFamily: "'Orbitron', sans-serif", color: 'var(--dm-text-lo)', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.06em', textDecoration: 'none', transition: 'color 0.1s' }}
+              onMouseEnter={e => (e.currentTarget.style.color = 'var(--dm-accent)')}
               onMouseLeave={e => (e.currentTarget.style.color = 'var(--dm-text-lo)')}
             >
-              ← DUNGEONMASTER
+              ← DM
             </Link>
             <span style={{ color: 'var(--dm-text-lo)', fontSize: '0.7rem' }}>/</span>
-            <span style={{ color: 'var(--dm-text-hi)', fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.2em' }}>
+            <span style={{ fontFamily: "'Orbitron', sans-serif", color: 'var(--dm-text-hi)', fontWeight: 700, fontSize: '0.72rem', letterSpacing: '0.1em' }}>
               BUILDS
             </span>
           </div>
           <button
-            onClick={() => { setShowForm(true); setCreateError('') }}
+            onClick={() => { setShowForm(true); setCreateError(''); setShowAdvanced(false) }}
             className="dm-btn"
             style={{ fontSize: '0.68rem' }}
           >
@@ -330,52 +348,25 @@ export function BuildPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="dm-label">Listener *</label>
-                  <select
-                    required
-                    className="dm-input"
-                    value={form.listener_id}
-                    onChange={e => setForm(f => ({ ...f, listener_id: e.target.value }))}
-                  >
-                    <option value="">— select —</option>
-                    {listeners.map(l => (
-                      <option key={l.id} value={l.id}>
-                        {l.name} ({l.bind_host}:{l.bind_port})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="dm-label">Campaign</label>
-                  <select
-                    className="dm-input"
-                    value={form.campaign_id}
-                    onChange={e => setForm(f => ({ ...f, campaign_id: e.target.value }))}
-                  >
-                    <option value="">— none —</option>
-                    {campaigns.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
+              {/* Listener */}
               <div>
-                <label className="dm-label">C2 Profile</label>
+                <label className="dm-label">Listener *</label>
                 <select
+                  required
                   className="dm-input"
-                  value={form.profile_name}
-                  onChange={e => setForm(f => ({ ...f, profile_name: e.target.value }))}
+                  value={form.listener_id}
+                  onChange={e => setForm(f => ({ ...f, listener_id: e.target.value }))}
                 >
-                  <option value="">— default —</option>
-                  {profiles.map(p => (
-                    <option key={p.name} value={p.name}>{p.name}</option>
+                  <option value="">— select —</option>
+                  {listeners.map(l => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} ({l.bind_host}:{l.bind_port})
+                    </option>
                   ))}
                 </select>
               </div>
 
+              {/* Target OS / Arch */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="dm-label">Target OS</label>
@@ -406,37 +397,7 @@ export function BuildPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="dm-label">Sleep (secs)</label>
-                  <input
-                    type="number" min={1} max={86400}
-                    className="dm-input"
-                    value={form.sleep_seconds}
-                    onChange={e => setForm(f => ({ ...f, sleep_seconds: Number(e.target.value) }))}
-                  />
-                </div>
-                <div>
-                  <label className="dm-label">Jitter (%)</label>
-                  <input
-                    type="number" min={0} max={50}
-                    className="dm-input"
-                    value={form.jitter_pct}
-                    onChange={e => setForm(f => ({ ...f, jitter_pct: Number(e.target.value) }))}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="dm-label">Sign Subject <span style={{ textTransform: 'none', color: 'var(--dm-text-dim)' }}>(optional)</span></label>
-                <input
-                  className="dm-input"
-                  placeholder="/C=US/O=Acme Corp/CN=Acme Software"
-                  value={form.sign_subject}
-                  onChange={e => setForm(f => ({ ...f, sign_subject: e.target.value }))}
-                />
-              </div>
-
+              {/* Features */}
               <div>
                 <div className="dm-label" style={{ marginBottom: '0.5rem' }}>Features</div>
                 {Object.entries(featureGroups).map(([group, opts]) => (
@@ -455,13 +416,14 @@ export function BuildPage() {
                             style={{
                               fontSize: '0.68rem',
                               letterSpacing: '0.06em',
-                              padding: '0.2rem 0.55rem',
-                              background: active ? 'rgba(0,255,136,0.08)' : 'none',
-                              border: `1px solid ${active ? 'var(--dm-accent)' : 'var(--dm-border)'}`,
+                              padding: '0.2rem 0.6rem',
+                              background: active ? 'var(--dm-accent-bg)' : 'none',
+                              border: `1px solid ${active ? 'var(--dm-accent-lo)' : 'var(--dm-border)'}`,
                               color: active ? 'var(--dm-accent)' : 'var(--dm-text-mid)',
                               cursor: 'pointer',
                               fontFamily: 'inherit',
-                              transition: 'all 0.1s',
+                              borderRadius: '4px',
+                              transition: 'all 0.12s ease',
                             }}
                           >
                             {opt.label}
@@ -473,29 +435,132 @@ export function BuildPage() {
                 ))}
               </div>
 
-              <div className="flex gap-4">
-                {([
-                  { key: 'tls_skip_verify', label: 'TLS Skip Verify' },
-                  { key: 'sleep_encrypt',   label: 'Sleep Encrypt' },
-                  { key: 'ephemeral',       label: 'Ephemeral' },
-                ] as const).map(({ key, label }) => {
-                  const val = form[key] as boolean
-                  return (
-                    <label key={key} className="flex items-center gap-1.5" style={{ cursor: 'pointer', fontSize: '0.72rem', color: val ? 'var(--dm-text-hi)' : 'var(--dm-text-lo)' }}>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(v => !v)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  width: '100%',
+                  background: 'none',
+                  border: 'none',
+                  borderTop: '1px solid var(--dm-border)',
+                  cursor: 'pointer',
+                  color: 'var(--dm-text-lo)',
+                  fontSize: '0.68rem',
+                  letterSpacing: '0.06em',
+                  fontFamily: 'inherit',
+                  padding: '0.65rem 0 0',
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{
+                  transition: 'transform 0.15s',
+                  display: 'inline-block',
+                  transform: showAdvanced ? 'rotate(90deg)' : 'rotate(0deg)',
+                  fontSize: '0.55rem',
+                  color: 'var(--dm-accent-lo)',
+                }}>▶</span>
+                advanced
+                {!showAdvanced && advSummary() !== 'all defaults' && (
+                  <span style={{ color: 'var(--dm-text-lo)', fontSize: '0.62rem', marginLeft: '0.25rem', letterSpacing: '0.02em' }}>
+                    — {advSummary()}
+                  </span>
+                )}
+              </button>
+
+              {showAdvanced && (
+                <div className="space-y-4">
+                  {/* Campaign */}
+                  <div>
+                    <label className="dm-label">Campaign</label>
+                    <select
+                      className="dm-input"
+                      value={form.campaign_id}
+                      onChange={e => setForm(f => ({ ...f, campaign_id: e.target.value }))}
+                    >
+                      <option value="">— none —</option>
+                      {campaigns.map(c => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* C2 Profile */}
+                  <div>
+                    <label className="dm-label">C2 Profile</label>
+                    <select
+                      className="dm-input"
+                      value={form.profile_name}
+                      onChange={e => setForm(f => ({ ...f, profile_name: e.target.value }))}
+                    >
+                      <option value="">— default —</option>
+                      {profiles.map(p => (
+                        <option key={p.name} value={p.name}>{p.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Sleep / Jitter */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="dm-label">Sleep (secs)</label>
                       <input
-                        type="checkbox"
-                        checked={val}
-                        onChange={e => setForm(f => ({ ...f, [key]: e.target.checked }))}
-                        style={{ accentColor: 'var(--dm-accent)', cursor: 'pointer' }}
+                        type="number" min={1} max={86400}
+                        className="dm-input"
+                        value={form.sleep_seconds}
+                        onChange={e => setForm(f => ({ ...f, sleep_seconds: Number(e.target.value) }))}
                       />
-                      {label}
-                    </label>
-                  )
-                })}
-              </div>
+                    </div>
+                    <div>
+                      <label className="dm-label">Jitter (%)</label>
+                      <input
+                        type="number" min={0} max={50}
+                        className="dm-input"
+                        value={form.jitter_pct}
+                        onChange={e => setForm(f => ({ ...f, jitter_pct: Number(e.target.value) }))}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Sign Subject */}
+                  <div>
+                    <label className="dm-label">Sign Subject <span style={{ color: 'var(--dm-text-dim)' }}>(optional)</span></label>
+                    <input
+                      className="dm-input"
+                      placeholder="/C=US/O=Acme Corp/CN=Acme Software"
+                      value={form.sign_subject}
+                      onChange={e => setForm(f => ({ ...f, sign_subject: e.target.value }))}
+                    />
+                  </div>
+
+                  {/* Flags */}
+                  <div className="flex gap-4">
+                    {([
+                      { key: 'tls_skip_verify', label: 'TLS Skip Verify' },
+                      { key: 'sleep_encrypt',   label: 'Sleep Encrypt' },
+                      { key: 'ephemeral',       label: 'Ephemeral' },
+                    ] as const).map(({ key, label }) => {
+                      const val = form[key] as boolean
+                      return (
+                        <label key={key} className="flex items-center gap-1.5" style={{ cursor: 'pointer', fontSize: '0.72rem', color: val ? 'var(--dm-text-hi)' : 'var(--dm-text-lo)' }}>
+                          <input
+                            type="checkbox"
+                            checked={val}
+                            onChange={e => setForm(f => ({ ...f, [key]: e.target.checked }))}
+                            style={{ accentColor: 'var(--dm-accent)', cursor: 'pointer' }}
+                          />
+                          {label}
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-3 pt-1">
-                <button type="submit" disabled={createBuild.isPending} className="dm-btn">
+                <button type="submit" disabled={createBuild.isPending} className="dm-btn" style={{ flex: 1 }}>
                   {createBuild.isPending ? '// queuing...' : 'Queue Build'}
                 </button>
                 <button type="button" onClick={() => setShowForm(false)} className="dm-action" style={{ padding: '0 1rem', fontSize: '0.72rem' }}>

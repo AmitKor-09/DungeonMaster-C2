@@ -121,6 +121,7 @@ func (s *C2Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 
 	// Notify operators — context.Background() because the goroutine outlives the HTTP handler.
 	go s.bus.Publish(context.Background(), collab.NewSessionCheckinEvent(req.CampaignID, resp.SessionID))
+	go s.runPlaybooks(req.CampaignID, resp.SessionID)
 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	json.NewEncoder(w).Encode(resp)

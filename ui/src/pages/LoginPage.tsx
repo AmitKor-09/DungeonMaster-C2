@@ -6,7 +6,7 @@ import axios from 'axios'
 export function LoginPage() {
   const navigate  = useNavigate()
   const setTokens = useAuthStore(s => s.setTokens)
-  const [form, setForm]       = useState({ username: '', password: '', totp_code: '' })
+  const [form, setForm]       = useState({ username: '', password: '' })
   const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -41,14 +41,22 @@ export function LoginPage() {
       <div className="relative z-10 w-full max-w-sm">
         {/* Wordmark */}
         <div className="text-center mb-7 select-none">
-          <div style={{ color: 'var(--dm-text-lo)', fontSize: '0.62rem', letterSpacing: '0.35em', marginBottom: '0.4rem' }}>
-            AMIT CORP // RTSD
+          <div style={{ color: 'var(--dm-text-lo)', fontSize: '0.6rem', letterSpacing: '0.28em', marginBottom: '0.65rem', textTransform: 'uppercase' }}>
+            amit corp // rtsd
           </div>
-          <div style={{ color: 'var(--dm-accent)', fontSize: '1.25rem', fontWeight: 700, letterSpacing: '0.38em' }}>
+          <div style={{
+            fontFamily: "'Orbitron', sans-serif",
+            color: 'var(--dm-accent)',
+            fontSize: '1.45rem',
+            fontWeight: 900,
+            letterSpacing: '0.06em',
+            lineHeight: 1,
+            textShadow: '0 0 28px rgba(232,168,32,0.35)',
+          }}>
             DUNGEONMASTER
           </div>
-          <div style={{ color: 'var(--dm-text-lo)', fontSize: '0.6rem', letterSpacing: '0.2em', marginTop: '0.3rem' }}>
-            C2 FRAMEWORK — OPERATOR ACCESS
+          <div style={{ color: 'var(--dm-text-lo)', fontSize: '0.58rem', letterSpacing: '0.18em', marginTop: '0.5rem', textTransform: 'uppercase' }}>
+            c2 framework — operator access
           </div>
         </div>
 
@@ -94,25 +102,11 @@ export function LoginPage() {
               />
             </div>
 
-            <div>
-              <label className="dm-label">TOTP Token</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="000000"
-                className="dm-input"
-                value={form.totp_code}
-                onChange={e => setForm(f => ({ ...f, totp_code: e.target.value }))}
-              />
-            </div>
-
             <button
               type="submit"
               disabled={loading || !form.username || !form.password}
               className="dm-btn"
-              style={{ marginTop: '0.75rem' }}
+              style={{ marginTop: '0.75rem', display: 'block', width: '100%' }}
             >
               {loading ? '// authenticating...' : 'Authenticate'}
             </button>

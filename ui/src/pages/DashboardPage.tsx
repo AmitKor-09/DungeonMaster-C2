@@ -76,7 +76,7 @@ export function DashboardPage() {
       {/* Nav */}
       <nav style={{ borderBottom: '1px solid var(--dm-border)', borderTop: '2px solid var(--dm-accent-lo)' }}>
         <div className="flex items-center justify-between px-6 py-2.5">
-          <span style={{ color: 'var(--dm-accent)', fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.3em' }}>
+          <span style={{ fontFamily: "'Orbitron', sans-serif", color: 'var(--dm-accent)', fontWeight: 900, fontSize: '0.8rem', letterSpacing: '0.06em' }}>
             DUNGEONMASTER
           </span>
           <div className="flex items-center gap-5">
@@ -370,7 +370,7 @@ export function DashboardPage() {
               </div>
 
               <div className="flex gap-3 pt-1">
-                <button type="submit" disabled={creating} className="dm-btn">
+                <button type="submit" disabled={creating} className="dm-btn" style={{ display: 'block', width: '100%' }}>
                   {creating ? '// creating...' : 'Create Campaign'}
                 </button>
                 <button

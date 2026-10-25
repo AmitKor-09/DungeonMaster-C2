@@ -29,30 +29,30 @@ interface ExecStep {
 const PROFILES = [
   {
     id:    'stealth-external',
-    title: 'STEALTH EXTERNAL',
+    title: 'Stealth external',
     desc:  'Starting from outside via phishing. Realistic APT simulation.',
-    specs: 'Sleep 60s · Jitter 20% · Evasion: full',
+    specs: 'sleep=60s  jitter=20%  evasion=full',
     build: { sleep_seconds: 60, jitter_pct: 20, features: ['inject-classic','unhook','heap-encrypt','ppid-spoof'], sign: false, tls_skip_verify: false },
   },
   {
     id:    'internal-assessment',
-    title: 'INTERNAL ASSESSMENT',
+    title: 'Internal assessment',
     desc:  'Already on the network. Fast beacon, maximum visibility.',
-    specs: 'Sleep 10s · Jitter 10% · Evasion: none',
+    specs: 'sleep=10s  jitter=10%  evasion=none',
     build: { sleep_seconds: 10, jitter_pct: 10, features: [] as string[], sign: false, tls_skip_verify: false },
   },
   {
     id:    'assumed-breach',
-    title: 'ASSUMED BREACH',
+    title: 'Assumed breach',
     desc:  'You have a foothold. Simulate post-breach attacker behavior.',
-    specs: 'Sleep 30s · Jitter 20% · Evasion: light',
+    specs: 'sleep=30s  jitter=20%  evasion=light',
     build: { sleep_seconds: 30, jitter_pct: 20, features: ['unhook','ppid-spoof'], sign: false, tls_skip_verify: false },
   },
   {
     id:    'lab-quick-test',
-    title: 'LAB / QUICK TEST',
+    title: 'Lab / quick test',
     desc:  'Dev and testing. Fastest beacon, skip TLS verification.',
-    specs: 'Sleep 5s · Jitter 0% · Evasion: none',
+    specs: 'sleep=5s  jitter=0%  tls-skip=true',
     build: { sleep_seconds: 5, jitter_pct: 0, features: [] as string[], sign: false, tls_skip_verify: true },
   },
 ]
@@ -257,6 +257,36 @@ export function QuickStartWizard({ onClose, onDone }: QuickStartWizardProps) {
 
   const totalSteps = mode === 'quick' ? 3 : 4
 
+  const isExecution = (mode === 'quick' && step === 3) || (mode === 'guided' && step === 5)
+
+  const canGoBack = !!mode && !isExecution && !doneData && step > 0
+
+  function goBack() {
+    if (step === 1) { setMode(null); setStep(0) }
+    else setStep(s => s - 1)
+  }
+
+  function computeCanGoNext(): boolean {
+    if (isExecution || doneData || !mode) return false
+    if (mode === 'quick') {
+      if (step === 1) return !!selectedProfile
+      if (step === 2) return !!quickForm.campaignName && !!quickForm.clientName && (quickForm.listenerMode !== 'existing' || !!quickForm.listenerId)
+    }
+    if (mode === 'guided') {
+      if (step === 1) return !!guidedCampaign.name && !!guidedCampaign.client_name
+      if (step === 2) return guidedListener.mode !== 'existing' || !!guidedListener.listenerId
+      if (step === 3) return true
+      if (step === 4) return true
+    }
+    return false
+  }
+
+  function goNext() {
+    if (mode === 'quick'   && step === 2) { launchQuick();  return }
+    if (mode === 'guided'  && step === 4) { launchGuided(); return }
+    setStep(s => s + 1)
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center"
@@ -281,10 +311,28 @@ export function QuickStartWizard({ onClose, onDone }: QuickStartWizardProps) {
         >
           <div className="flex items-center gap-3">
             <span className="dm-section" style={{ flex: 'none' }}>Quick Start</span>
-            {mode && step < (mode === 'quick' ? 4 : 6) && !doneData && (
-              <span style={{ color: 'var(--dm-text-lo)', fontSize: '0.62rem', letterSpacing: '0.1em' }}>
-                {mode === 'quick' ? `step ${step} / ${totalSteps}` : `step ${step} / ${totalSteps}`}
-              </span>
+            {mode && !doneData && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <button
+                  className="dm-action"
+                  disabled={!canGoBack}
+                  onClick={goBack}
+                  style={{ fontSize: '1rem', padding: '0 0.2rem', lineHeight: 1 }}
+                >
+                  ←
+                </button>
+                <span style={{ color: 'var(--dm-text-lo)', fontSize: '0.62rem', letterSpacing: '0.1em', userSelect: 'none' }}>
+                  step {step} / {totalSteps}
+                </span>
+                <button
+                  className="dm-action"
+                  disabled={!computeCanGoNext()}
+                  onClick={goNext}
+                  style={{ fontSize: '1rem', padding: '0 0.2rem', lineHeight: 1 }}
+                >
+                  →
+                </button>
+              </div>
             )}
           </div>
           <button onClick={onClose} className="dm-action" style={{ fontSize: '0.9rem' }}>✕</button>
@@ -302,12 +350,12 @@ export function QuickStartWizard({ onClose, onDone }: QuickStartWizardProps) {
                 {[
                   {
                     id:    'quick',
-                    title: 'QUICK PATH',
+                    title: 'Quick path',
                     desc:  'Choose a preset engagement profile. Only enter what\'s absolutely required — everything else is decided for you.',
                   },
                   {
                     id:    'guided',
-                    title: 'GUIDED SETUP',
+                    title: 'Guided setup',
                     desc:  'Full control. Step-by-step through campaign, listener, payload, and delivery configuration.',
                   },
                 ].map(opt => (
@@ -317,16 +365,17 @@ export function QuickStartWizard({ onClose, onDone }: QuickStartWizardProps) {
                     style={{
                       background:  'var(--dm-bg)',
                       border:      '1px solid var(--dm-border)',
+                      borderRadius: '6px',
                       padding:     '1.25rem',
                       cursor:      'pointer',
                       textAlign:   'left',
-                      transition:  'border-color 0.12s',
+                      transition:  'border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease',
                       fontFamily:  'inherit',
                     }}
-                    onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--dm-accent-lo)')}
-                    onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--dm-border)')}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--dm-accent-lo)'; e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.35)' }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--dm-border)'; e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '' }}
                   >
-                    <div style={{ color: 'var(--dm-accent)', fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.2em', marginBottom: '0.6rem' }}>
+                    <div style={{ color: 'var(--dm-accent)', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.01em', marginBottom: '0.5rem' }}>
                       {opt.title}
                     </div>
                     <div style={{ color: 'var(--dm-text-mid)', fontSize: '0.76rem', lineHeight: 1.5 }}>
@@ -365,7 +414,7 @@ export function QuickStartWizard({ onClose, onDone }: QuickStartWizardProps) {
                       e.currentTarget.style.borderColor = selectedProfile === p.id ? 'var(--dm-accent)' : 'var(--dm-border)'
                     }}
                   >
-                    <div style={{ color: 'var(--dm-accent)', fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.18em', marginBottom: '0.4rem' }}>
+                    <div style={{ color: 'var(--dm-accent)', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.01em', marginBottom: '0.4rem' }}>
                       {p.title}
                     </div>
                     <div style={{ color: 'var(--dm-text-mid)', fontSize: '0.74rem', lineHeight: 1.45, marginBottom: '0.6rem' }}>
@@ -542,13 +591,19 @@ export function QuickStartWizard({ onClose, onDone }: QuickStartWizardProps) {
                   value={guidedCampaign.scope_domains}
                   onChange={e => setGuidedCampaign(f => ({ ...f, scope_domains: e.target.value }))} />
               </div>
-              <button
-                className="dm-btn"
-                disabled={!guidedCampaign.name || !guidedCampaign.client_name}
-                onClick={() => setStep(2)}
-              >
-                Next → Listener
-              </button>
+              <div className="flex gap-3 pt-1">
+                <button
+                  className="dm-btn"
+                  style={{ flex: 1 }}
+                  disabled={!guidedCampaign.name || !guidedCampaign.client_name}
+                  onClick={() => setStep(2)}
+                >
+                  Next → Listener
+                </button>
+                <button className="dm-action" style={{ padding: '0 1rem', fontSize: '0.72rem' }} onClick={() => { setMode(null); setStep(0) }}>
+                  ← Back
+                </button>
+              </div>
             </div>
           )}
 

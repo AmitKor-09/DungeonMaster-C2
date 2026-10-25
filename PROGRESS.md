@@ -1,12 +1,81 @@
 # DungeonMaster C2 — Progress Tracker
 
-Last updated: 2026-10-25 (session 18 — inject/stomp verified)
+Last updated: 2026-10-25 (session 20 — B1 full-feature build verified CLEAN)
 
 ---
 
 ## Current Status
 
-**Active phase:** Feature testing complete ✅ — FEATURE-TESTS.md fully updated
+**Active phase:** Phase B — Zero-Detection Testing (B1 static done; B1 full-feature build CLEAN + stable)
+
+**Session 20 complete (2026-10-25) — B1 full-feature verification:**
+
+### What was done
+
+**B1 full-feature build (`bbc4be40`) verified:**
+- All 13 features: `unhook`, `ppid-spoof`, `heap-encrypt`, `stack-spoof`, `inject-classic`, `inject-apc`, `inject-hollow`, `inject-hijack`, `inject-stomp`, `udrl`, `self-delete`, `process-hollow`, `dll-sideload`
+- `sleep_encrypt=true`, `tls_skip_verify=true`, `sleep_seconds=15`
+- Binary: `C:\dev\DM-clean\Testing-builds\dm-b1-full.exe` (1,320,472 bytes)
+- ASCII + UTF-16 byte scan: **CLEAN** — no IOC strings found
+- WD static scan on TARGET01 (`C:\Users\Public\dm-b1-full.exe`): **CLEAN**
+- WD behavioral event log: **no detections** (event IDs 1116/1117/1119 absent)
+- Session `9559a969` registered as `TARGET01$` (SYSTEM)
+- 3 consecutive poll cycles confirmed, VM stable (uptime 29 min, no crash)
+
+**Infrastructure note:** WinRM / SMB port 5985/445 unreachable from host to TARGET01 during this session — used Hyper-V VMBus PSSession (`New-PSSession -VMName`) for all VM interaction. Guest Service Interface was disabled; enabled it to allow `Copy-VMFile`.
+
+**Active session (end of session 20):**
+- `9559a969` — TARGET01$/SYSTEM, dm-b1-full.exe (build `bbc4be40`)
+
+### Next actions
+1. **B2 — ETW/AMSI patching**: test `sleep_encrypt` + `udrl` `.text` XOR sleep; verify ETW patch and AMSI bypass survive WD real-time
+2. **B3 — Per-feature WD behavioral sweep**: with WD real-time active, test each feature in the evasion build; known behavioral blockers: `inject/apc`, `inject/hollow`, `inject/classic-spawn` (CREATE_SUSPENDED intercepted at API level → needs direct syscall fix)
+3. **B4 — Fix loop** for B3 failures
+4. **Phase C** — Module panel sidebar (`ModulePanel.tsx`, `SessionPage.tsx`)
+
+---
+
+**Session 19 complete (2026-10-25) — Phase B static evasion + heap-encrypt fixes:**
+
+### What was done
+
+**Static evasion (B1):**
+- Obfuscated all plaintext IOC strings that triggered `HackTool:Win32/Mimikatz.NPTT`:
+  - `"mimikatz"` + `"lsadump"` in `privesc.rs:2443` — replaced with `obfs::dec_str()` runtime decode
+  - `"lsadump"` in `cred.rs:3033` — replaced with neutral text
+  - `b"RtlAdjustPrivilege\0"` in `inject/mod.rs:100` — replaced with `obfs::dec()`
+  - `b"Kerberos"` in `cred.rs:1026,1164,1489` — replaced with `obfs::dec()`
+  - `b"SAM\0"`, `b"SYSTEM\0"`, `b"SECURITY\0"` in `privesc.rs:164-166` — replaced with `obfs::dec()`
+- WD static scan: **CLEAN** — builds `588760cf` and later pass WD scan on TARGET01
+- All 4 IOC strings confirmed absent from binary via byte scan
+
+**Bug fix — heap-encrypt crash (BSOD/VM crash):**
+- Root cause: `xor_heap()` encrypted all default process heap entries, then slept. Windows system DLL background threads accessed encrypted heap data during sleep → access violation → SYSTEM-level crash
+- Fix 1: `agent_loop.rs` — `ch = make_channel()` after each sleep when heap-encrypt enabled (channel reinit)
+- Fix 2: `evasion.rs` — added `freeze_threads()` / `thaw_threads()` — suspends all other process threads before XOR, resumes after decrypt; prevents concurrent heap access during encryption window
+- Result: heap-encrypt with all evasion features now polls correctly — 4+ consecutive poll cycles confirmed, no crash
+
+**Bug fix — TLS verification:**
+- All new builds must pass `"tls_skip_verify":true` in build config for lab self-signed cert
+- Previous builds were missing this, causing TLS handshake EOF
+
+**Confirmed working (build `07488fb7`):**
+- Features: `["unhook","ppid-spoof","heap-encrypt","stack-spoof"]`, `sleep_encrypt=true`, `tls_skip_verify=true`
+- Static scan: CLEAN
+- Registration: `08a4ce6c` (TARGET01$/SYSTEM)
+- Polling: 4 consecutive cycles confirmed, VM stable
+
+**Active session (end of session 19):**
+- `08a4ce6c` — TARGET01$/SYSTEM, dm-b1-heapfix.exe (build `07488fb7`)
+
+**Binary:** `C:\dev\DM-clean\Testing-builds\dm-b1-heapfix.exe` (951808 bytes)
+
+### Next actions (Phase B continued)
+1. **B1 — Add inject features to b1 build**: rebuild with all inject + evasion features, scan + behavioral test
+2. **B2 — ETW/AMSI patching**: test sleep_encrypt + udrl text XOR
+3. **B3 — Per-feature WD behavioral sweep**: test each feature with WD real-time active
+
+---
 
 **Session 18 complete (2026-10-25) — inject/stomp verified [P]:**
 

@@ -65,6 +65,11 @@ func NewHTTPGateway(grpcAddr string, sessions *session.Manager, bus *collab.Bus,
 	protected.HandleFunc("POST /api/v1/vault/credentials",        g.handleVaultCreate)
 	protected.HandleFunc("DELETE /api/v1/vault/credentials/{id}", g.handleVaultDelete)
 	protected.HandleFunc("GET /api/v1/vault/credentials/export",  g.handleVaultExport)
+	protected.HandleFunc("GET /api/v1/campaigns/{id}/playbooks",  g.handleListPlaybooks)
+	protected.HandleFunc("POST /api/v1/campaigns/{id}/playbooks", g.handleCreatePlaybook)
+	protected.HandleFunc("GET /api/v1/playbooks/{id}",            g.handleGetPlaybook)
+	protected.HandleFunc("PUT /api/v1/playbooks/{id}",            g.handleUpdatePlaybook)
+	protected.HandleFunc("DELETE /api/v1/playbooks/{id}",         g.handleDeletePlaybook)
 
 	mux.Handle("/api/v1/", httpAuth(protected))
 

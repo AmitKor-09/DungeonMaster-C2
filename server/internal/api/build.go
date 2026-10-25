@@ -41,6 +41,7 @@ func (g *gateway) handleCreateBuild(w http.ResponseWriter, r *http.Request) {
 			JitterPct     int      `json:"jitter_pct"`
 			Ephemeral     bool     `json:"ephemeral"`
 			TLSSkipVerify bool     `json:"tls_skip_verify"`
+			NoEvasion     bool     `json:"no_evasion"`
 			SleepEncrypt  bool     `json:"sleep_encrypt"`
 			Features      []string `json:"features"`
 			SignSubject   string   `json:"sign_subject"`
@@ -119,7 +120,7 @@ func (g *gateway) handleCreateBuild(w http.ResponseWriter, r *http.Request) {
 
 	// Kick off the build in the background
 	go g.runBuild(b.ID, cfg.CampaignID, listenerHost, strconv.Itoa(listenerPort),
-		cfg.TargetOS, cfg.TargetArch, cfg.ProfileName, cfg.SleepSeconds, cfg.JitterPct, cfg.TLSSkipVerify, cfg.SleepEncrypt, cfg.Features, cfg.SignSubject)
+		cfg.TargetOS, cfg.TargetArch, cfg.ProfileName, cfg.SleepSeconds, cfg.JitterPct, cfg.TLSSkipVerify, cfg.NoEvasion, cfg.SleepEncrypt, cfg.Features, cfg.SignSubject)
 
 	writeJSON(w, http.StatusCreated, b)
 }
@@ -181,7 +182,7 @@ func (g *gateway) handleListBuilds(w http.ResponseWriter, r *http.Request) {
 
 // runBuild executes the Docker build in a background goroutine and updates the build record.
 func (g *gateway) runBuild(buildID, campaignID, c2Host, c2Port,
-	targetOS, targetArch, profileName string, sleepSecs, jitterPct int, tlsSkipVerify, sleepEncrypt bool, features []string, signSubject string) {
+	targetOS, targetArch, profileName string, sleepSecs, jitterPct int, tlsSkipVerify, noEvasion, sleepEncrypt bool, features []string, signSubject string) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
@@ -267,9 +268,14 @@ func (g *gateway) runBuild(buildID, campaignID, c2Host, c2Port,
 		signSubject = "/" + strings.Join(parts, "/")
 	}
 
+	noEvasionStr := "false"
+	if noEvasion {
+		noEvasionStr = "true"
+	}
+
 	buildArgs := makeAgentBuildArgs(imageTag, cargoTarget, binName, c2Host, c2Port,
 		regPath, pollPath, sleepSecs, jitterPct, buildID, tlsSkipVerifyStr, userAgent,
-		sleepEncryptStr, featuresArg, campaignID, signSubject, isDLL)
+		sleepEncryptStr, featuresArg, campaignID, signSubject, noEvasionStr, isDLL)
 
 	buildCmd := exec.CommandContext(ctx, "docker", buildArgs...)
 	buildCmd.Env = append(os.Environ(), "DOCKER_BUILDKIT=1")
@@ -422,7 +428,7 @@ func appendU32LE(b []byte, v uint32) []byte {
 func makeAgentBuildArgs(imageTag, cargoTarget, binName, c2Host, c2Port,
 	regPath, pollPath string, sleepSecs, jitterPct int,
 	buildID, tlsSkipVerify, userAgent, sleepEncrypt, features, campaignID string,
-	signSubject string, isDLL bool) []string {
+	signSubject, noEvasion string, isDLL bool) []string {
 
 	dllStr := "false"
 	if isDLL {
@@ -442,7 +448,7 @@ func makeAgentBuildArgs(imageTag, cargoTarget, binName, c2Host, c2Port,
 		"--build-arg", "DM_JITTER_PCT=" + strconv.Itoa(jitterPct),
 		"--build-arg", "DM_BUILD_UUID=" + buildID,
 		"--build-arg", "DM_TLS_SKIP_VERIFY=" + tlsSkipVerify,
-		"--build-arg", "DM_NO_EVASION=false",
+		"--build-arg", "DM_NO_EVASION=" + noEvasion,
 		"--build-arg", "DM_UA=" + userAgent,
 		"--build-arg", "DM_SLEEP_ENCRYPT=" + sleepEncrypt,
 		"--build-arg", "DM_FEATURES=" + features,

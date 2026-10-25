@@ -97,7 +97,7 @@ pub fn open_process_rw(pid: u32) -> Result<isize, i32> {
         let ntdll = b"ntdll.dll\0";
         let hmod = GetModuleHandleA(ntdll.as_ptr());
         if hmod != 0 {
-            let fn_name = b"RtlAdjustPrivilege\0";
+            let fn_name = crate::obfs::dec(&[0x08,0x2E,0x36,0x1B,0x3E,0x30,0x2F,0x29,0x2E,0x0A,0x28,0x33,0x2C,0x33,0x36,0x3F,0x3D,0x3F,0x5A]);
             if let Some(func) = GetProcAddress(hmod, fn_name.as_ptr()) {
                 type RtlAdjPrivFn = unsafe extern "system" fn(u32, u8, u8, *mut u8) -> i32;
                 let f: RtlAdjPrivFn = core::mem::transmute(func);

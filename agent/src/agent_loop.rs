@@ -62,6 +62,9 @@ pub fn run() {
             return;
         }
 
+        #[cfg(all(target_os = "windows", feature = "heap-encrypt"))]
+        { ch = make_channel(); }
+
         let poll = match ch.poll(&session, PATH_POLL) {
             Ok(p) => p,
             Err(_) => continue,
