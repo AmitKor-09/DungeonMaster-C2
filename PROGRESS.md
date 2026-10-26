@@ -1,6 +1,6 @@
 # DungeonMaster C2 — Progress Tracker
 
-Last updated: 2026-10-27 (session 25 — boot persistence confirmed SYSTEM; all three root causes fixed)
+Last updated: 2026-10-27 (session 25 — boot persistence + B4 text_xor_sleep fix)
 
 ---
 
@@ -49,10 +49,36 @@ Last updated: 2026-10-27 (session 25 — boot persistence confirmed SYSTEM; all 
 2. `heap-encrypt` deadlock at boot: fixed by building without heap-encrypt for persistence path
 3. `init_text_bounds()` working-tree regression: fixed by removing 2 lines from `agent_loop.rs`
 
+## Session 25 (cont.) — B4: text_xor_sleep fix
+
+**Root cause of text_xor_sleep AV (now fixed):**
+- `#[inline(always)]` spread the function body across the caller's frame
+- `lea [rip]` capture point was far from `call Sleep` in the inlined layout
+- 4 skip pages (16KB from RIP) didn't cover the Sleep return address → AV
+- Fix: `#[inline(never)]` — function body is compact + contiguous; 2 skip pages (8KB) easily cover it
+
+**Debug IOC writes removed:**
+- `evasion.rs text_xor_sleep`: wrote `C:\Windows\Temp\dm_diag.txt` after EVERY sleep cycle
+- `loader.rs init_text_bounds`: wrote `C:\Windows\Temp\dm_itb.txt` on startup
+- Both confirmed absent after 90s live test on TARGET01 with WD real-time ON
+
+**Build `7c1b3a9a` (dm-b4.exe):**
+- 951808 bytes, SHA256: `57B270361CE2593EC21C38E095BD7BAB2485FC06A47E079ADA7D572EF9E02A98`
+- Session `2fdf67e7`, polling 90s+ continuously, no crash, no debug files
+
+**Commits this session:**
+- `2ce36f0` — B3/B4: in-memory stub, NOACCESS sleep, boot persistence fixes
+- `ad608c4` — B4: text_xor_sleep inline(never) + remove debug IOC writes
+
+**Current skip-page set (4 pages = 16KB):**
+- self_page0, self_page1 — function body (with inline(never), fits in <8KB)
+- np_page — nt_protect (called during hide/restore loops)
+- dm_page — dm_syscall (called by nt_protect's syscall stub)
+
 ### Next actions
-1. **B4 — text_xor_sleep architectural fix**: heap-allocated stub so `Sleep()` return lands outside `.text`; properly wire UDRL delivery path to call `reflect_pe()` + `init_text_bounds()` only when reflectively loaded
-2. **Deploy `dm-inmem-stub.exe` (aa412caf)** — once B4 is stable, replace wmiapsrv.exe with in-memory stub build to eliminate stub disk write
-3. **Phase C** — Module panel sidebar (`ModulePanel.tsx`, `SessionPage.tsx`)
+1. **Phase C** — Module panel sidebar (`ModulePanel.tsx`, `SessionPage.tsx`)
+2. **Deploy dm-inmem-stub.exe (aa412caf)** to WinMgmt2 wmiapsrv.exe (replaces current 2b9000ec stub) for zero-disk-write boot persistence
+3. **B4 future (heap trampoline)** — allocate RWX heap page at reflect_pe time, run Sleep+restore from there so ALL .text can be hidden (zero skip pages). Deferred — current 4-skip-page approach is working.
 
 ---
 
