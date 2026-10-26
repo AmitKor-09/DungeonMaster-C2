@@ -15,19 +15,6 @@ fn user_agent() -> &'static str {
     }
 }
 
-const fn str_eq(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    if a.len() != b.len() { return false; }
-    let mut i = 0;
-    while i < a.len() {
-        if a[i] != b[i] { return false; }
-        i += 1;
-    }
-    true
-}
-
-pub const TLS_SKIP_VERIFY: bool = str_eq(env!("DM_TLS_SKIP_VERIFY"), "true");
-
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(core::iter::once(0)).collect()
 }
@@ -55,18 +42,9 @@ impl WinHttpChannel {
             )
         };
 
-        if !h_session.is_null() {
-            // Allow TLS 1.0–1.3; Win10 defaults can be restrictive
-            let protocols: u32 = 0x0080 | 0x0200 | 0x0800 | 0x2000;
-            unsafe {
-                WinHttpSetOption(
-                    h_session,
-                    WINHTTP_OPTION_SECURE_PROTOCOLS,
-                    &protocols as *const u32 as *const _,
-                    core::mem::size_of::<u32>() as u32,
-                );
-            }
-        }
+        // Intentionally NOT setting WINHTTP_OPTION_SECURE_PROTOCOLS —
+        // let the OS Schannel use its defaults (TLS 1.2+1.3 on Win11 24H2).
+        // Explicit protocol flags cause 12029 failures on Win11 24H2.
 
         let host_wide = to_wide(host);
         let h_connect = if !h_session.is_null() {
@@ -107,18 +85,16 @@ impl WinHttpChannel {
             return Err(ChannelError::Network("WinHttpOpenRequest failed".into()));
         }
 
-        if TLS_SKIP_VERIFY {
-            // 0x0100 = IGNORE_UNKNOWN_CA, 0x0200 = IGNORE_WRONG_USAGE,
-            // 0x1000 = IGNORE_CN_INVALID, 0x2000 = IGNORE_DATE_INVALID
-            let flags: u32 = 0x0100 | 0x0200 | 0x1000 | 0x2000;
-            unsafe {
-                WinHttpSetOption(
-                    h_req,
-                    WINHTTP_OPTION_SECURITY_FLAGS,
-                    &flags as *const u32 as *const _,
-                    core::mem::size_of::<u32>() as u32,
-                );
-            }
+        // Always ignore TLS cert errors — trust is established via DM_REG_KEY
+        // (AES-256-GCM encrypted reg payload), not by pinning the C2 cert.
+        let flags: u32 = 0x0100 | 0x0200 | 0x1000 | 0x2000;
+        unsafe {
+            WinHttpSetOption(
+                h_req,
+                WINHTTP_OPTION_SECURITY_FLAGS,
+                &flags as *const u32 as *const _,
+                core::mem::size_of::<u32>() as u32,
+            );
         }
 
         if let Some(hdrs) = extra_headers {
