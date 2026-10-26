@@ -388,17 +388,9 @@ pub fn init_text_bounds() {
         let base = &__ImageBase as *const u8 as usize;
         let p    = base as *const u8;
 
-        if *(p as *const u16) != 0x5A4D {
-            let _ = std::fs::write("C:\\Windows\\Temp\\dm_itb.txt",
-                format!("ib={:#x} MZ_FAIL\n", base));
-            return;
-        }
+        if *(p as *const u16) != 0x5A4D { return; }
         let lfanew = *(p.add(0x3C) as *const u32) as usize;
-        if *(p.add(lfanew) as *const u32) != 0x00004550 {
-            let _ = std::fs::write("C:\\Windows\\Temp\\dm_itb.txt",
-                format!("ib={:#x} PE_FAIL lfanew={:#x}\n", base, lfanew));
-            return;
-        }
+        if *(p.add(lfanew) as *const u32) != 0x00004550 { return; }
         let fh      = lfanew + 4;
         let num_sec = *(p.add(fh + 2)  as *const u16) as usize;
         let opt_sz  = *(p.add(fh + 16) as *const u16) as usize;
@@ -410,14 +402,9 @@ pub fn init_text_bounds() {
                 let vs = *(p.add(s +  8) as *const u32) as u64;
                 TEXT_BASE.store(base as u64 + va, Ordering::Relaxed);
                 TEXT_SIZE.store(vs, Ordering::Relaxed);
-                let _ = std::fs::write("C:\\Windows\\Temp\\dm_itb.txt",
-                    format!("ib={:#x} va={:#x} vs={:#x} tb={:#x}\n",
-                        base, va, vs, base as u64 + va));
                 return;
             }
         }
-        let _ = std::fs::write("C:\\Windows\\Temp\\dm_itb.txt",
-            format!("ib={:#x} .text_NOT_FOUND nsec={}\n", base, num_sec));
     }
 }
 
