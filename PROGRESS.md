@@ -13,28 +13,33 @@ Last updated: 2026-10-27 (session 29 — B3 sweep run 2 complete; host AMSI work
 
 ## Session 29 (2026-10-27) — B3 sweep run 2 complete + uac-cmstp implementation
 
-### B3 Sweep Run 2 Results (vs. session 51d5b8a2, dm-b17 build a5393bd8)
+### B3 Sweep Run 2 Final Results: 63 PASS / 12 FAIL
 
-**New PASS results (vs. session 28):**
-- `cred/lsass-pss` → FAIL (steal-handle: no handle for lsass — need SYSTEM session)
-- `cred/lsass-syscall` → FAIL (same)
-- `priv/token-steal` → **OK** (impersonating SYSTEM)
-- `priv/token-make` → **OK** (token created and impersonating .\Administrator)
-- `priv/potato` → **OK** (SYSTEM via schtasks trigger)
-- `priv/pipe-impersonate` → FAIL (60s timeout — no Chrome pipe client in lab)
-- `lateral/smb-psexec` → **OK** (nt authority\system)
-- `lateral/wmi` → **OK**
-- `lateral/winrm` → **OK** (task succeeds; WinRM output is TrustedHosts error — expected)
-- `lateral/dcom` → **OK**
-- `persist/task` → **OK** (ERROR: No mapping... is non-fatal schtasks warning)
-- `persist/svc`, `persist/svc-rm` → **OK**
-- `persist/wmi` → **OK**
-- `antifor/eventlog-clear`, `antifor/eventlog-del`, `antifor/shadow-delete` → **OK**
+**FAIL breakdown:**
+| Category | Count | Items |
+|----------|-------|-------|
+| UAC bypasses (WD kills session) | 9 | uac-fodhelper/eventvwr/sdclt all TIMEOUT + cascading file/read+rm tasks |
+| lsass PPL-blocked | 2 | lsass-pss, lsass-syscall (STATUS_ACCESS_DENIED from SYSTEM too) |
+| Environmental (no Chrome pipe) | 1 | pipe-impersonate 60s timeout |
+
+**All other features PASS** (file, enum, collection, persist, lateral, anti-forensics — 63 total)
+
+Notable confirmations:
+- `priv/token-steal` → SYSTEM ✅
+- `priv/token-make` → .\Administrator ✅
+- `priv/potato` → SYSTEM via schtasks ✅
+- `lateral/smb-psexec` → SYSTEM ✅
+- All persistence (reg, task, svc, startup, com, wmi) ✅
+- All anti-forensics (timestomp, indicator-rm, eventlog-clear/del, shadow-delete) ✅
 
 **UAC bypasses (all FAIL — WD kills session):**
 - `priv/uac-fodhelper` → TIMEOUT (WD killed session 51d5b8a2 on fodhelper attempt)
 - `priv/uac-eventvwr` → TIMEOUT (session dead)
 - `priv/uac-sdclt` → TIMEOUT (session dead)
+
+**lsass (PPL):**
+- From Administrator session: `steal-handle: no suitable handle found`
+- From SYSTEM session (`0269a399`): `NtOpenProcess failed (0xc0000022)` — PPL blocks even SYSTEM
 
 ### Host AMSI workaround discovered
 
