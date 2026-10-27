@@ -171,7 +171,7 @@ fn compute_sleep_secs(sleep_secs: u64, jitter_pct: u64) -> u64 {
 }
 
 const fn const_parse_u64(s: &str) -> u64 {
-    let bytes = s.as_bytes();
+    let bytes: &[u8] = s.as_bytes();
     let mut result: u64 = 0;
     let mut i = 0;
     while i < bytes.len() {

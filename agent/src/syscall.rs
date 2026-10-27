@@ -145,6 +145,8 @@ pub const HASH_NT_CREATE_SECTION: u32 = fnv1a(b"NtCreateSection");
 pub const HASH_NT_MAP_VIEW_OF_SECTION: u32 = fnv1a(b"NtMapViewOfSection");
 pub const HASH_NT_OPEN_SECTION: u32 = fnv1a(b"NtOpenSection");
 pub const HASH_NT_QUERY_VIRTUAL_MEMORY: u32 = fnv1a(b"NtQueryVirtualMemory");
+pub const HASH_NT_QUERY_SYSTEM_INFO: u32 = fnv1a(b"NtQuerySystemInformation");
+pub const HASH_NT_DUPLICATE_OBJECT: u32 = fnv1a(b"NtDuplicateObject");
 
 pub static mut SSN_NT_ALLOCATE_VIRTUAL_MEMORY: u32 = 0;
 pub static mut SSN_NT_FREE_VIRTUAL_MEMORY: u32 = 0;
@@ -167,6 +169,9 @@ pub static mut SSN_NT_CREATE_SECTION: u32 = 0;
 pub static mut SSN_NT_MAP_VIEW_OF_SECTION: u32 = 0;
 pub static mut SSN_NT_OPEN_SECTION: u32 = 0;
 pub static mut SSN_NT_QUERY_VIRTUAL_MEMORY: u32 = 0;
+pub static mut SSN_NT_QUERY_SYSTEM_INFO: u32 = 0;
+#[no_mangle]
+pub static mut SSN_NT_DUPLICATE_OBJECT: u32 = 0;
 
 /// NtQueryInformationProcess(ProcessBasicInformation) result — ProcessBasicInformation (class 0).
 /// Layout is stable across all NT 6.x+ versions.
@@ -293,12 +298,18 @@ pub fn init() -> bool {
         resolve!(HASH_NT_CLOSE,                       SSN_NT_CLOSE);
         resolve!(HASH_NT_CREATE_SECTION,              SSN_NT_CREATE_SECTION);
         resolve!(HASH_NT_MAP_VIEW_OF_SECTION,         SSN_NT_MAP_VIEW_OF_SECTION);
-        // Non-fatal: NtOpenSection / NtQueryVirtualMemory resolved opportunistically.
+        // Non-fatal: NtOpenSection / NtQueryVirtualMemory / NtQuerySystemInformation / NtDuplicateObject resolved opportunistically.
         if let Some(s) = resolve_ssn(HASH_NT_OPEN_SECTION) {
             SSN_NT_OPEN_SECTION = s;
         }
         if let Some(s) = resolve_ssn(HASH_NT_QUERY_VIRTUAL_MEMORY) {
             SSN_NT_QUERY_VIRTUAL_MEMORY = s;
+        }
+        if let Some(s) = resolve_ssn(HASH_NT_QUERY_SYSTEM_INFO) {
+            SSN_NT_QUERY_SYSTEM_INFO = s;
+        }
+        if let Some(s) = resolve_ssn(HASH_NT_DUPLICATE_OBJECT) {
+            SSN_NT_DUPLICATE_OBJECT = s;
         }
     }
     true
@@ -438,9 +449,16 @@ global_asm!(
     "ret",
 );
 
-// NtCreateSection (7 args) and NtMapViewOfSection (10 args) use the same pattern.
-// Caller supplies all args per Windows x64 ABI; shim sets r10=rcx and reads SSN
-// from the resolved static.
+// NtDuplicateObject (7 args), NtCreateSection (7 args), NtMapViewOfSection (10 args) use the
+// same pattern. Caller supplies all args per Windows x64 ABI; shim sets r10=rcx and reads SSN.
+global_asm!(
+    "dm_nt_duplicate_object:",
+    "mov r10, rcx",
+    "mov eax, DWORD PTR [rip + SSN_NT_DUPLICATE_OBJECT]",
+    "syscall",
+    "ret",
+);
+
 global_asm!(
     "dm_create_section:",
     "mov r10, rcx",
@@ -498,6 +516,17 @@ extern "C" {
         inherit_disposition:  u32,            // [rsp+0x40]  (2 = ViewUnmap)
         allocation_type:      u32,            // [rsp+0x48]
         win32_protect:        u32,            // [rsp+0x50]
+    ) -> i32;
+
+    // NtDuplicateObject: 7 NT args in Windows x64 ABI layout.
+    pub fn dm_nt_duplicate_object(
+        source_process:  isize,      // rcx
+        source_handle:   isize,      // rdx
+        target_process:  isize,      // r8
+        target_handle:   *mut isize, // r9
+        desired_access:  u32,        // [rsp+0x28]
+        handle_attrs:    u32,        // [rsp+0x30]
+        options:         u32,        // [rsp+0x38]
     ) -> i32;
 }
 
@@ -763,6 +792,46 @@ pub unsafe fn nt_open_section(
         access as u64,
         oa     as u64,
         0, 0, 0,
+    )
+}
+
+/// NtQuerySystemInformation — class 64 = SystemExtendedHandleInformation.
+/// Caller passes a heap-allocated buffer; returns STATUS_INFO_LENGTH_MISMATCH if too small.
+pub unsafe fn nt_query_system_information(
+    class:      u32,
+    info:       *mut u8,
+    info_len:   u32,
+    return_len: *mut u32,
+) -> i32 {
+    dm_syscall(
+        SSN_NT_QUERY_SYSTEM_INFO,
+        class as u64,
+        info as u64,
+        info_len as u64,
+        return_len as u64,
+        0,
+        0,
+    )
+}
+
+/// NtDuplicateObject — duplicate a handle from another process into ours.
+pub unsafe fn nt_duplicate_object(
+    source_process: isize,
+    source_handle:  isize,
+    target_process: isize,
+    target_handle:  *mut isize,
+    desired_access: u32,
+    handle_attrs:   u32,
+    options:        u32,
+) -> i32 {
+    dm_nt_duplicate_object(
+        source_process,
+        source_handle,
+        target_process,
+        target_handle,
+        desired_access,
+        handle_attrs,
+        options,
     )
 }
 

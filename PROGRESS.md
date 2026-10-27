@@ -1,13 +1,113 @@
 # DungeonMaster C2 — Progress Tracker
 
-Last updated: 2026-10-27 (session 25 — boot persistence + B4 text_xor_sleep fix)
+Last updated: 2026-10-27 (session 28 — HKCU registry fix confirmed; persist reg/com/startup all PASS; UAC WD detection is next blocker)
 
 ---
 
 ## Current Status
 
-**Active phase:** Phase B — Zero-Detection Testing (B1 + B2 + B3 done; B4 text_xor_sleep next)
+**Active phase:** Phase B — Zero-Detection Testing (B3 sweep run 2 blocked by UAC bypass WD behavioral detection; all non-UAC registry features verified PASS)
 **Boot persistence:** ✅ CONFIRMED — WinMgmt2 task fires at boot, registers as TARGET01$ (SYSTEM)
+
+---
+
+## Session 28 (2026-10-27) — HKCU registry fix + persist features confirmed
+
+### Root causes fixed this session
+
+**Build API format:** New builds were getting `DM_C2_HOST=127.0.0.1` because the POST body was missing the `{"config":{...}}` wrapper. LAB-CREDS.md showed the correct format. Fixed — new builds now correctly bake in `172.30.176.1` and campaign UUID.
+
+**HKCU access in PS Direct / network logon context:**
+- Root cause: `reg_root()` in persist.rs and `reg_open_hkcu()` in privesc.rs fell back to the `HKEY_CURRENT_USER` predefined handle (0x80000001) when `open_hive_for_token_user()` failed. In PS Direct-spawned processes, HKCU is not mapped → `RegCreateKeyExA(HKCU_CONST, ...)` returns 1018.
+- `open_hive_for_token_user` was returning None because: (a) `RegOpenKeyExA(HKEY_USERS, SID, KEY_WRITE)` fails on session-loaded hives, and (b) `hive_load_for_sid` returned false when `RegLoadKeyA` returns ERROR_SHARING_VIOLATION/ERROR_ALREADY_EXISTS (hive already loaded).
+- Fix 1: Added `RegOpenCurrentUser` as primary in `reg_root` and `reg_open_hkcu`. This API handles all logon contexts correctly.
+- Fix 2: Added minimal-rights retry (`0x6`) in `open_hive_for_token_user`.
+- Fix 3: `hive_load_for_sid` now returns true for `lr == 32 || lr == 183` (hive already loaded).
+- Fix 4: Removed pre-delete calls from `reg_write_uac_key` and `reg_write_mscfile_key` (session 27 identified this but didn't apply it).
+
+### Confirmed PASS on dm-b17 (build a5393bd8)
+- `persist/reg` HKCU ✅
+- `persist/reg-rm` ✅
+- `persist/com` ✅
+- `persist/com-rm` ✅
+- `persist/startup` ✅
+
+### Remaining B3 failures (after registry fixes)
+- **UAC bypasses (fodhelper, eventvwr, sdclt)**: WD 1116/1117 behavioral detection at time of fodhelper launch. The HKCU write now succeeds, but WD detects the registry pattern + process launch combination and kills the agent (session alive→false immediately). ETW patching does NOT prevent WD's kernel-mode behavioral monitoring. Needs indirect registry writes or alternative UAC technique.
+
+### Active sessions (end of session)
+- `51d5b8a2` — dm-b17.exe (build `a5393bd8`), PID 2468, Administrator, alive
+- `0269a399` — wmiapsrv.exe (build `2b9000ec`), PID 3932, SYSTEM — boot persistence
+
+### Next actions
+1. Run full b3-sweep.ps1 against dm-b17 (`51d5b8a2`) with UAC bypass tests skipped or `-gf` flagged
+2. Fix UAC bypass WD detection — options: indirect syscall registry writes, alternative bypass technique (cmstp.exe, computerdefaults.exe), or mark UAC as B3 environmental failure
+3. Verify token-make fix (domain vs local user parsing) against dm-b17
+4. Check lsass from SYSTEM session `0269a399`
+
+---
+
+## Session 27 (2026-10-27) — B3 sweep full analysis + code fixes
+
+### B3 sweep run 1 results — 49 PASS / 26 FAIL against dm-b4.exe session `2fdf67e7`
+
+**Code bugs found and fixed this session:**
+
+**`privesc.rs`:**
+- **UAC reg 1018** (fodhelper, eventvwr, sdclt): Root cause was `reg_write_uac_key`/`reg_write_mscfile_key`/`uac_sdclt` all called `reg_delete_key_tree` before `RegCreateKeyExA`. `RegDeleteTreeA` marks the key "pending deletion" — `RegCreateKeyExA` immediately after returns 1018 (`ERROR_KEY_DELETED`). Fix: removed all pre-delete calls; `RegCreateKeyExA` creates-or-opens as needed. Post-cleanup deletes remain.
+- **token-make logon type**: Changed `LOGON32_LOGON_NETWORK` (3) → `LOGON32_LOGON_INTERACTIVE` (2). LOGON_NETWORK fails for local accounts on this VM. Script was also sending `user=".\Administrator"` (old format); current script sends `user="Administrator"` which the Rust splits correctly on `\` to get domain=`.`, user=`Administrator`.
+
+**`persist.rs`:**
+- **persist/com reg 1018**: Same root cause as UAC — `persist_com` called `reg_delete_key_tree` before `reg_set`. Fixed: removed pre-delete.
+- **persist/startup path-not-found**: `fs::copy` failed with error 3 because the Startup folder doesn't exist for a freshly provisioned Administrator user. Fix: added `create_dir_all(&startup_dir)` before copy.
+
+### Failure classification (26 total)
+
+| Category | Count | Items |
+|----------|-------|-------|
+| Code bugs (FIXED this session) | 4 | UAC 3×1018, token-make, persist/com 1018, persist/startup |
+| Cascading from UAC bug | 6 | file/read+rm(uac1/2/3) — files never created because UAC bypasses failed |
+| Old script format artifacts | 7 | persist/reg,reg-rm,task,svc,svc-rm,com-rm (old key/data/val); eventlog-del (old id/log) |
+| Environmental | 9 | vault, browser-creds, browser-history (no Chrome), pipe-impersonate (no pipe client), lsass-pss+syscall (LSASS access denied), winrm (TrustedHosts), eventlog-clear (hit Security not Application due to old `log` field) |
+
+**Environmental notes:**
+- `cred/lsass-pss` / `cred/lsass-syscall`: `NtOpenProcess` returns `0xc0000022` (STATUS_ACCESS_DENIED) when targeting LSASS from Administrator session. May be PPL or insufficient privilege.
+- `priv/pipe-impersonate`: Needs external trigger (ptrig4.bat) — timeout expected without it.
+- `lateral/winrm`: Marked OK in sweep (task completed) but actual WinRM call failed — TrustedHosts not configured.
+
+### Active sessions on TARGET01 (as of session end)
+- `2fdf67e7` — dm-b4.exe (build `7c1b3a9a`), PID 4500, Administrator, elevated — sweep target
+- `0269a399` — wmiapsrv.exe (build `2b9000ec`), PID 3932, SYSTEM — boot persistence
+- `0d781c6a` — dm-b5.exe (build `fa298aaf`), PID 2504, Administrator — inject-stomp build
+
+### Next actions
+1. Build dm-b6 (includes privesc+persist fixes): `unhook ppid-spoof heap-encrypt stack-spoof udrl etw-patch amsi-patch`
+2. Deploy dm-b6 to TARGET01 and register a session
+3. Run b3-sweep.ps1 against dm-b6 session
+4. Verify: UAC fodhelper/eventvwr/sdclt, persist/com, persist/startup, token-make all PASS
+5. Check lsass from SYSTEM session (use session `0269a399`) to determine if PPL is the blocker
+6. Update lsass sweep line to use SYSTEM session once confirmed
+
+---
+
+## Session 26 (2026-10-27) — B3 sweep bugs fixed (partial)
+
+### What was done
+
+**`privesc.rs` (session 26, now superseded by session 27 fixes):**
+- `token_make`: Added `domain\user` parsing — `user='.\Administrator'` caused `LogonUserW` to get `.\.\Administrator` (double prefix). Now splits on `\` to separate domain from user.
+- `reg_delete_key_tree(subkey)`: New helper using `RegDeleteTreeA` (obfuscated XOR 0x5A) — atomically deletes entire key subtrees. **Note: session 26 added this helper but still called it before create — 1018 persisted. Session 27 removed the pre-delete call entirely.**
+
+**`b3-sweep.ps1` fixes (from session 26):**
+- `priv/token-make`: `user='.\Administrator'` → `user='Administrator'`
+- `persist/reg`: Wrong field names (`key`/`val`/`data`) → correct (`name`/`path`/`hive`)
+- `persist/reg-rm`: Same field name fix
+- `persist/task`: `cmd='whoami'` → `path='C:\Windows\System32\notepad.exe'`
+- `persist/svc`: `bin=...` → `path=...`
+- `persist/com-rm`: Was calling `method='reg-rm'` with key/val → now `method='com-rm'` with clsid
+- `collect/vault`, `collect/browser-creds`, `collect/browser-history`: Added `-gf` (environmental)
+- `antifor/eventlog-clear`: `log='Application'` → `channel='Application'`
+- `antifor/eventlog-del`: `log='System'; id=1` → `channel='System'; record_id=1`
 
 ---
 
