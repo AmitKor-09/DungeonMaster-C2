@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { SessionConsole } from '../components/session/SessionConsole'
+import { SessionConsole, type SessionConsoleHandle } from '../components/session/SessionConsole'
+import { ModulePanel } from '../components/session/ModulePanel'
 import { SessionActions } from '../components/session/SessionActions'
 import { type RichContent, RichOutputPanel, detectOutputType } from '../components/session/RichOutput'
 import { TaskBuilder } from '../components/session/TaskBuilder'
@@ -53,6 +54,7 @@ export function SessionPage() {
   const [persistEntries,  setPersistEntries]  = useState<PersistEntry[]>([])
   const [revokeConfirm, setRevokeConfirm]     = useState(false)
   const [relTime, setRelTime]                 = useState('')
+  const consoleRef = useRef<SessionConsoleHandle>(null)
 
   const { queueTask, pollOutput } = useTaskQueue(sessionId ?? '')
 
@@ -124,6 +126,12 @@ export function SessionPage() {
       }
     } catch (e) {
       console.error('[PersistRemove]', e)
+    }
+  }
+
+  function handleModuleTaskQueued(type: string, taskId: string, args: Record<string, unknown>) {
+    if (type === 'persist' && typeof args.method === 'string' && PERSIST_METHODS_TRACKED.has(args.method)) {
+      setPersistEntries(prev => [...prev, { id: taskId, method: args.method as string, args, queuedAt: new Date() }])
     }
   }
 
@@ -276,10 +284,17 @@ export function SessionPage() {
         onDismiss={id => setPersistEntries(prev => prev.filter(e => e.id !== id))}
       />
 
-      {/* Terminal + Rich Output Panel */}
+      {/* Module panel + Terminal + Rich Output Panel */}
       <div className="flex flex-row flex-1 min-h-0">
+        <ModulePanel
+          sessionId={sessionId!}
+          consoleRef={consoleRef}
+          onRichOutput={addRichOutput}
+          onTaskQueued={handleModuleTaskQueued}
+        />
         <div className="flex-1 min-w-0 p-3">
           <SessionConsole
+            ref={consoleRef}
             sessionId={sessionId!}
             campaignId={campaignId}
             onRichOutput={addRichOutput}

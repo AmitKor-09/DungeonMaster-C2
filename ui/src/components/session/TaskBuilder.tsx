@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 
 // ── Schema ────────────────────────────────────────────────────────────────────
 
-type ArgDef = {
+export type ArgDef = {
   key:         string
   label:       string
   type:        'text' | 'number' | 'textarea' | 'select'
@@ -13,21 +13,21 @@ type ArgDef = {
   default?:    string
 }
 
-type MethodDef = {
+export type MethodDef = {
   method: string
   label:  string
   desc:   string
   args:   ArgDef[]
 }
 
-type CategoryDef = {
+export type CategoryDef = {
   type:    string
   label:   string
   color:   string
   methods: MethodDef[]
 }
 
-const SCHEMA: CategoryDef[] = [
+export const SCHEMA: CategoryDef[] = [
   {
     type: 'enum', label: 'Enumeration', color: '#4090ff',
     methods: [
@@ -147,6 +147,12 @@ const SCHEMA: CategoryDef[] = [
       { method: 'uac-sdclt',           label: 'UAC — sdclt',             desc: 'UAC bypass via App Paths control.exe hijack', args: [
         { key: 'cmd', label: 'Command to run elevated', type: 'text', required: true },
       ]},
+      { method: 'uac-cmstp',          label: 'UAC — cmstp',             desc: 'UAC bypass via CMSTP INF auto-elevation', args: [
+        { key: 'cmd', label: 'Command to run elevated', type: 'text', required: true },
+      ]},
+      { method: 'uac-silentcleanup',  label: 'UAC — SilentCleanup',     desc: 'UAC bypass via HKCU\\Environment\\windir + DiskCleanup task', args: [
+        { key: 'cmd', label: 'Command to run elevated', type: 'text', required: true },
+      ]},
       { method: 'token-steal',         label: 'Token Steal',             desc: 'Steal SYSTEM token from winlogon, impersonate or spawn', args: [
         { key: 'pid', label: 'Target PID (optional, auto = winlogon)', type: 'number' },
       ]},
@@ -191,22 +197,22 @@ const SCHEMA: CategoryDef[] = [
     type: 'persist', label: 'Persistence', color: '#9966ff',
     methods: [
       { method: 'reg',     label: 'Registry Run Key',  desc: 'Write HKCU/HKLM Run key', args: [
-        { key: 'key',  label: 'Registry path', type: 'text', required: true, placeholder: 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' },
-        { key: 'val',  label: 'Value name',    type: 'text', required: true, placeholder: 'Updater' },
-        { key: 'data', label: 'Payload path',  type: 'text', required: true, placeholder: 'C:\\Users\\Public\\agent.exe' },
+        { key: 'name', label: 'Value name',    type: 'text',   required: true, placeholder: 'Updater' },
+        { key: 'path', label: 'Payload path',  type: 'text',   required: true, placeholder: 'C:\\Users\\Public\\agent.exe' },
+        { key: 'hive', label: 'Hive',          type: 'select', options: ['hkcu','hklm'], default: 'hkcu' },
       ]},
       { method: 'reg-rm',  label: 'Remove Run Key',    desc: 'Delete a Run registry value', args: [
-        { key: 'key', label: 'Registry path', type: 'text', required: true },
-        { key: 'val', label: 'Value name',    type: 'text', required: true },
+        { key: 'name', label: 'Value name', type: 'text',   required: true },
+        { key: 'hive', label: 'Hive',       type: 'select', options: ['hkcu','hklm'], default: 'hkcu' },
       ]},
       { method: 'task',    label: 'Scheduled Task',    desc: 'Create scheduled task via schtasks (needs elevation)', args: [
         { key: 'name',    label: 'Task name',     type: 'text',   required: true, placeholder: 'WindowsUpdate' },
-        { key: 'cmd',     label: 'Command',       type: 'text',   required: true },
+        { key: 'path',    label: 'Executable',    type: 'text',   required: true, placeholder: 'C:\\Windows\\System32\\notepad.exe' },
         { key: 'trigger', label: 'Trigger',       type: 'select', options: ['ONLOGON','ONSTART','DAILY'], default: 'ONLOGON' },
       ]},
       { method: 'svc',     label: 'Service',           desc: 'Create + start Windows service (needs elevation)', args: [
         { key: 'name',    label: 'Service name',   type: 'text', required: true, placeholder: 'WinAgent' },
-        { key: 'bin',     label: 'Binary path',    type: 'text', required: true },
+        { key: 'path',    label: 'Binary path',    type: 'text', required: true },
         { key: 'display', label: 'Display name',   type: 'text', placeholder: 'Windows Agent Service' },
       ]},
       { method: 'svc-rm',  label: 'Remove Service',    desc: 'Delete service via SCM', args: [
@@ -219,6 +225,9 @@ const SCHEMA: CategoryDef[] = [
       { method: 'com',     label: 'COM Hijack',         desc: 'HKCU COM CLSID hijack (InprocServer32)', args: [
         { key: 'clsid', label: 'CLSID',    type: 'text', required: true, placeholder: '{BCDE0395-E52F-467C-8E3D-C4579291692E}' },
         { key: 'dll',   label: 'DLL path', type: 'text', required: true },
+      ]},
+      { method: 'com-rm', label: 'Remove COM Hijack',  desc: 'Delete HKCU COM CLSID InprocServer32 key', args: [
+        { key: 'clsid', label: 'CLSID', type: 'text', required: true, placeholder: '{BCDE0395-E52F-467C-8E3D-C4579291692E}' },
       ]},
       { method: 'wmi',     label: 'WMI Subscription',  desc: 'WMI event filter + CommandLine consumer via mofcomp', args: [
         { key: 'name', label: 'Subscription name', type: 'text', required: true, placeholder: 'WinMgmt' },
@@ -236,12 +245,12 @@ const SCHEMA: CategoryDef[] = [
         { key: 'accessed', label: 'Accessed (optional)',            type: 'text' },
       ]},
       { method: 'eventlog-clear', label: 'Clear Event Log',   desc: 'EvtClearLog (needs admin)', args: [
-        { key: 'log', label: 'Log name', type: 'select', required: true,
+        { key: 'channel', label: 'Channel', type: 'select', required: true,
           options: ['Security','System','Application','Microsoft-Windows-PowerShell/Operational'] },
       ]},
       { method: 'eventlog-del',   label: 'Delete Event Record', desc: 'Delete single record by ID (needs admin)', args: [
-        { key: 'log', label: 'Log name', type: 'text',   required: true, placeholder: 'Security' },
-        { key: 'id',  label: 'Event ID', type: 'number', required: true },
+        { key: 'channel',   label: 'Channel',  type: 'text',   required: true, placeholder: 'Security' },
+        { key: 'record_id', label: 'Record ID', type: 'number', required: true },
       ]},
       { method: 'indicator-rm',   label: 'Secure Delete',     desc: 'Overwrite + DeleteFileW', args: [
         { key: 'path', label: 'File to delete', type: 'text', required: true },

@@ -20,8 +20,8 @@
 | DM-DC01 | Domain controller | Windows Server |
 
 **Virtual switch:** `Default Switch` (Hyper-V built-in NAT)
-**Host IP on Default Switch:** `172.30.176.1/20`
-**VM IP (TARGET01):** `172.30.179.73` (DHCP; may change on reboot — check `Get-VMNetworkAdapter` or PS Direct)
+**Host IP on Default Switch:** `172.17.80.1` (was 172.30.176.1 — changed 2026-11-07, DHCP reassignment)
+**VM IP (TARGET01):** `172.17.83.23` (DHCP; may change on reboot — check `Get-VMNetworkAdapter` or PS Direct)
 
 > **NOTE (2026-10-26):** Switched from DM-Lab switch to Default Switch after GPO-blocked Public firewall
 > on DM-Lab prevented inbound TCP. Default Switch has no such restriction and host:4443 is reachable.
@@ -88,7 +88,8 @@ $buildId = $r.id
 ```
 
 **Listener IDs:**
-- `16b58422-914c-45b5-909e-3ebab2127f20` — Default Switch, callback 172.30.176.1:4443 (current)
+- `44c2837e-76af-49f3-9753-86e29bb930b5` — Default Switch NEW, callback 172.17.80.1:4443 (**current**)
+- `16b58422-914c-45b5-909e-3ebab2127f20` — Default Switch OLD, callback 172.30.176.1:4443 (stale)
 
 ### Via Docker (manual)
 

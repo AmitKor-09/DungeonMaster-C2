@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Terminal } from 'xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import 'xterm/css/xterm.css'
 import { api } from '../../api/client'
 import { type RichContent, detectOutputType } from './RichOutput'
+
+export interface SessionConsoleHandle {
+  writeln: (line: string) => void
+}
 
 interface Props {
   sessionId:    string
@@ -60,7 +64,7 @@ function tokenize(line: string): string[] {
   return tokens
 }
 
-export function SessionConsole({ sessionId, campaignId: _campaignId, onRichOutput }: Props) {
+export const SessionConsole = forwardRef<SessionConsoleHandle, Props>(function SessionConsole({ sessionId, campaignId: _campaignId, onRichOutput }, ref) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef      = useRef<HTMLDivElement>(null)
   const term         = useRef<Terminal>()
@@ -70,6 +74,10 @@ export function SessionConsole({ sessionId, campaignId: _campaignId, onRichOutpu
   const [input, setInput]       = useState('')
   const [busy, setBusy]         = useState(false)
   const cmdQueueRef = useRef<string[]>([])
+
+  useImperativeHandle(ref, () => ({
+    writeln: (line: string) => term.current?.writeln(line),
+  }), [])
 
   useEffect(() => {
     if (!termRef.current || !containerRef.current) return
@@ -301,7 +309,7 @@ export function SessionConsole({ sessionId, campaignId: _campaignId, onRichOutpu
       </div>
     </div>
   )
-}
+})
 
 function sleep(ms: number) {
   return new Promise(r => setTimeout(r, ms))
