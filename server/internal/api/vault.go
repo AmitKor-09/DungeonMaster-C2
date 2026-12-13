@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/db"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/db"
 	"go.uber.org/zap"
 )
 

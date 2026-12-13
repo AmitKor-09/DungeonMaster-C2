@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/collab"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/db"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/session"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/collab"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/db"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/session"
 	"github.com/pquerna/otp/totp"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"

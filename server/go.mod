@@ -1,4 +1,4 @@
-module github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server
+module github.com/AmitKor-09/DungeonMaster-C2/server
 
 go 1.25.0
 

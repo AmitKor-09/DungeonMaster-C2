@@ -1,8 +1,8 @@
 ﻿package api
 
 import (
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/collab"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/session"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/collab"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/session"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 )

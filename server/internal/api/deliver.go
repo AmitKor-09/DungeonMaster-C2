@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/db"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/db"
 )
 
 // handleDeliverBuild generates a platform-appropriate LOLBin wrapper for a completed build.

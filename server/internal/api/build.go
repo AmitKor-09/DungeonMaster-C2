@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/db"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/storage"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/db"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/storage"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )

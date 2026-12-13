@@ -11,11 +11,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/api"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/collab"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/db"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/session"
-	"github.com/BroJustLeaveMeAlone/DungeonMaster-C2/server/internal/storage"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/api"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/collab"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/db"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/session"
+	"github.com/AmitKor-09/DungeonMaster-C2/server/internal/storage"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 )
